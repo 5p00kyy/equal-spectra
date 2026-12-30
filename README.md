@@ -72,6 +72,8 @@ npm test
 npm run verify
 ```
 
+The retained BigInt fixture is compared exactly for numerators and denominator, and to a relative tolerance of 1e-12 for riskA, riskB and riskRatio, so last-digit division rounding between Node versions does not fail the suite.
+
 - [Four-page research note](downloads/research-note.pdf): statements, proofs, assumptions and attribution.
 - [Readable note source](research/note.html).
 - [Interactive calculation engine](src/math.js): exact integer failure-state probabilities.

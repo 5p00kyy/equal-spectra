@@ -27,6 +27,29 @@ function close(actual, expected, tolerance = 1e-12) {
   );
 }
 
+function closeRelative(actual, expected, tolerance = 1e-12) {
+  assert.ok(
+    typeof actual === "number" &&
+      Number.isFinite(actual) &&
+      typeof expected === "number" &&
+      Number.isFinite(expected),
+    "expected finite numbers, got " + actual + " and " + expected,
+  );
+  if (expected === 0) {
+    assert.equal(actual, 0);
+    return;
+  }
+  assert.ok(
+    Math.abs(actual - expected) <= tolerance * Math.abs(expected),
+    "expected " +
+      actual +
+      " within " +
+      tolerance +
+      " relative of " +
+      expected,
+  );
+}
+
 function deletionMask(positions, failureMask) {
   return positions.filter((_, index) => (failureMask & (1 << index)) === 0);
 }
@@ -106,15 +129,44 @@ test("p=.01 q=1..10 agrees with retained exact BigInt fixture", () => {
   for (let q = 1; q <= 10; q += 1) {
     const row = expected[q - 1];
     const actual = risk(q, 10);
-    assert.deepEqual(actual, {
-      riskA: row.riskA,
-      riskB: row.riskB,
-      ratio: row.riskRatio,
-      numeratorA: row.numeratorA,
-      numeratorB: row.numeratorB,
-      denominator: row.denominator,
-    });
+    closeRelative(actual.riskA, row.riskA);
+    closeRelative(actual.riskB, row.riskB);
+    closeRelative(actual.ratio, row.riskRatio);
+    assert.equal(actual.numeratorA, row.numeratorA);
+    assert.equal(actual.numeratorB, row.numeratorB);
+    assert.equal(actual.denominator, row.denominator);
   }
+});
+
+test("fixture float tolerance accepts last-digit rounding and rejects a 1e-9 relative error", () => {
+  const node24Value = 0.000204116734490999;
+  const fixtureValue = 0.00020411673449099898;
+  closeRelative(node24Value, fixtureValue);
+  closeRelative(fixtureValue, node24Value);
+  closeRelative(5.09964704186221e-7, 5.09964704186222e-7);
+  closeRelative(400.25659190809967, 400.25659190809967);
+  assert.throws(() => closeRelative(fixtureValue * (1 + 1e-9), fixtureValue));
+  assert.throws(() => closeRelative(fixtureValue * (1 - 1e-9), fixtureValue));
+  assert.throws(() =>
+    closeRelative(5.09964704186221e-7 * (1 + 1e-9), 5.09964704186221e-7),
+  );
+  assert.throws(() =>
+    closeRelative(400.25659190809967 * (1 + 1e-9), 400.25659190809967),
+  );
+  assert.throws(() => closeRelative(Number.NaN, fixtureValue));
+  assert.throws(() => closeRelative(fixtureValue, Number.NaN));
+  assert.throws(() => closeRelative(Number.POSITIVE_INFINITY, fixtureValue));
+  closeRelative(0, 0);
+  assert.throws(() => closeRelative(1e-18, 0));
+});
+
+test("README records the retained fixture comparison tolerance", () => {
+  const readme = readFileSync(
+    new URL("../README.md", import.meta.url),
+    "utf8",
+  );
+  assert.ok(readme.includes("compared exactly for numerators and denominator"));
+  assert.ok(readme.includes("relative tolerance of 1e-12 for riskA, riskB and riskRatio"));
 });
 
 test("q=2 risk agrees with separate direct 14-sensor enumeration", () => {
